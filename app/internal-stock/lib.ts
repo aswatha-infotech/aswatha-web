@@ -1,4 +1,4 @@
-import { createHmac, createSign, timingSafeEqual } from "node:crypto";
+import { createHmac, createPrivateKey, createSign, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { getStockSummaryCategory, type StockSummaryCategory } from "./statuses";
 
@@ -100,9 +100,27 @@ function encodeBase64Url(value: string) {
 
 async function getGoogleAccessToken() {
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!email || !privateKey) {
+  const configuredPrivateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY;
+  if (!email || !configuredPrivateKey) {
     throw new Error("Google Sheets service account credentials are not configured.");
+  }
+
+  let privateKeyValue = configuredPrivateKey.trim();
+  if (
+    (privateKeyValue.startsWith('"') && privateKeyValue.endsWith('"')) ||
+    (privateKeyValue.startsWith("'") && privateKeyValue.endsWith("'"))
+  ) {
+    privateKeyValue = privateKeyValue.slice(1, -1);
+  }
+  privateKeyValue = privateKeyValue.replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+
+  let privateKey: ReturnType<typeof createPrivateKey>;
+  try {
+    privateKey = createPrivateKey(privateKeyValue);
+  } catch {
+    throw new Error(
+      "GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY must contain only the complete private_key PEM value from the matching service-account JSON.",
+    );
   }
 
   const issuedAt = Math.floor(Date.now() / 1000);
