@@ -63,7 +63,7 @@ Motorcycle
 
 ## Internal vehicle stock
 
-The staff stock dashboard is available at `/internal-stock`. It reads the private Google Sheet on the server and expects a header row containing `Model`, `Variant`, `Colour`, and `status`. Status values containing `available`, `open`, or `in stock` appear under Available; values containing `book` appear under Booked; values containing `rto` appear under RTO in progress. Other values remain visible under Other.
+The staff stock dashboard is available at `/internal-stock`. It reads the private Google Sheet on the server and expects a header row containing `Model`, `Variant`, `Colour`, and `status`. Add `Folder No` and `Executive Name` to show those fields on every status tab except Open Stock.
 
 Create a Google Cloud service account, enable the Google Sheets API, and share the sheet with the service account email as a Viewer. Do not publish the sheet to the web. Set these server-side environment variables in `.env.local` for development and in the deployment platform's secret settings for production:
 
@@ -77,7 +77,7 @@ STOCK_GOOGLE_SHEET_ID=spreadsheet-id-from-the-sheet-url
 STOCK_GOOGLE_SHEET_RANGE=Stock!A:D
 ```
 
-Keep all of these values private and never prefix them with `NEXT_PUBLIC_`. The sheet range should include the header row and the four stock columns. Updates to the sheet appear when employees reload the dashboard.
+Keep all of these values private and never prefix them with `NEXT_PUBLIC_`. The sheet range should include the header row and all six stock columns. Updates to the sheet appear when employees reload the dashboard.
 
 ## website plan
 ## Home

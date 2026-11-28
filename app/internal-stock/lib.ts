@@ -11,6 +11,8 @@ export type StockVehicle = {
   model: string;
   variant: string;
   colour: string;
+  folderNo: string;
+  executiveName: string;
   status: string;
   category: StockSummaryCategory;
 };
@@ -181,14 +183,24 @@ export async function getStockVehicles(): Promise<StockVehicle[]> {
   }
 
   const [headerRow = [], ...rows] = result.values ?? [];
-  const headers = headerRow.map((value) => cellValue(value).toLowerCase());
+  const headers = headerRow.map((value) =>
+    cellValue(value).toLowerCase().replace(/[^a-z0-9]/g, ""),
+  );
   const indexes = {
     model: headers.indexOf("model"),
     variant: headers.indexOf("variant"),
     colour: headers.indexOf("colour"),
     status: headers.indexOf("status"),
+    folderNo: headers.indexOf("folderno"),
+    executiveName: headers.indexOf("executivename"),
   };
-  const missingColumns = Object.entries(indexes)
+  const requiredIndexes = {
+    model: indexes.model,
+    variant: indexes.variant,
+    colour: indexes.colour,
+    status: indexes.status,
+  };
+  const missingColumns = Object.entries(requiredIndexes)
     .filter(([, index]) => index < 0)
     .map(([name]) => name);
   if (missingColumns.length > 0) {
@@ -202,6 +214,8 @@ export async function getStockVehicles(): Promise<StockVehicle[]> {
         model: cellValue(row[indexes.model]),
         variant: cellValue(row[indexes.variant]),
         colour: cellValue(row[indexes.colour]),
+        folderNo: cellValue(row[indexes.folderNo]),
+        executiveName: cellValue(row[indexes.executiveName]),
         status,
         category: getStockSummaryCategory(status),
       };

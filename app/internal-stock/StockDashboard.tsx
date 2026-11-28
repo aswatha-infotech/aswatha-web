@@ -9,11 +9,10 @@ import type { StockSummaryCategory } from "./statuses";
 const statusTabs = ["All", ...STOCK_STATUSES] as const;
 type Filter = (typeof statusTabs)[number];
 type VehicleCategory = "Scooter" | "Motorcycle" | "EV" | "MOPED" | "Other";
-const summaryCategories: StockSummaryCategory[] = [
+const summaryCategories: Exclude<StockSummaryCategory, "Other statuses">[] = [
   "Open Stock",
   "Booked",
   "RTO Pending",
-  "Other statuses",
 ];
 
 const vehicleModels: { category: Exclude<VehicleCategory, "Other">; model: string; aliases: string[] }[] = [
@@ -72,31 +71,54 @@ const categoryStyles: Record<StockSummaryCategory, string> = {
 export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] }) {
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
+  const [executiveFilter, setExecutiveFilter] = useState("All");
+  const executiveNames = useMemo(
+    () =>
+      Array.from(new Set(vehicles.map((vehicle) => vehicle.executiveName).filter(Boolean))).sort(
+        (left, right) => left.localeCompare(right),
+      ),
+    [vehicles],
+  );
+  const activeExecutiveFilter = filter === "Open Stock" ? "All" : executiveFilter;
+  const executiveVehicles = useMemo(
+    () =>
+      activeExecutiveFilter === "All"
+        ? vehicles
+        : vehicles.filter((vehicle) => vehicle.executiveName === activeExecutiveFilter),
+    [vehicles, activeExecutiveFilter],
+  );
 
   const counts = useMemo(
     () =>
       Object.fromEntries(
         summaryCategories.map((category) => [
           category,
-          vehicles.filter((vehicle) => vehicle.category === category).length,
+          executiveVehicles.filter((vehicle) => vehicle.category === category).length,
         ]),
-      ) as Record<StockSummaryCategory, number>,
-    [vehicles],
+      ) as Record<Exclude<StockSummaryCategory, "Other statuses">, number>,
+    [executiveVehicles],
   );
   const statusCounts = useMemo(
     () =>
       STOCK_STATUSES.map((status) => ({
         status,
-        count: vehicles.filter(
+        count: executiveVehicles.filter(
           (vehicle) => normalizeStockStatus(vehicle.status) === normalizeStockStatus(status),
         ).length,
       })),
-    [vehicles],
+    [executiveVehicles],
   );
-  const visibleVehicles = vehicles.filter((vehicle) => {
+  const bookedVehicleNotAvailableCount =
+    statusCounts.find((entry) => entry.status === "Booked but Vehicle Not Available")?.count ?? 0;
+  const deliveredCount = ["Delivered But RTO Not Done", "RTO Done and Delivered"].reduce(
+    (total, status) =>
+      total + (statusCounts.find((entry) => entry.status === status)?.count ?? 0),
+    0,
+  );
+  const visibleVehicles = executiveVehicles.filter((vehicle) => {
     const matchesFilter =
       filter === "All" || normalizeStockStatus(vehicle.status) === normalizeStockStatus(filter);
-    const searchableText = `${vehicle.model} ${vehicle.variant} ${vehicle.colour} ${vehicle.status}`.toLowerCase();
+    const searchableText = `${vehicle.model} ${vehicle.variant} ${vehicle.colour} ${vehicle.folderNo} ${vehicle.executiveName} ${vehicle.status}`.toLowerCase();
     return matchesFilter && searchableText.includes(query.toLowerCase().trim());
   });
   const availableVariantGroups = useMemo(() => {
@@ -182,13 +204,23 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
           </form>
         </header>
 
-        <section aria-label="Stock summary" className="grid gap-4 py-7 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label="Stock summary" className="grid gap-4 py-7 sm:grid-cols-2 lg:grid-cols-5">
           {summaryCategories.map((category) => (
             <article key={category} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-sm font-medium text-slate-500">{category}</p>
               <p className="mt-3 text-3xl font-bold tabular-nums text-[#10264d]">{counts[category]}</p>
             </article>
           ))}
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-500">Booked but Vehicle Not Available</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums text-[#10264d]">
+              {bookedVehicleNotAvailableCount}
+            </p>
+          </article>
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-500">Delivered</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums text-[#10264d]">{deliveredCount}</p>
+          </article>
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -212,25 +244,51 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
                       {statusCounts.find((entry) => entry.status === status)?.count ?? 0}
                     </span>
                   )}
-                  {status === "All" && <span className="ml-1.5 opacity-70">{vehicles.length}</span>}
+                  {status === "All" && (
+                    <span className="ml-1.5 opacity-70">{executiveVehicles.length}</span>
+                  )}
                 </button>
               ))}
             </div>
             <label className="sr-only" htmlFor="stock-search">
               Search stock
             </label>
-            <input
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#10264d] focus:ring-2 focus:ring-[#10264d]/15 lg:max-w-xs"
-              id="stock-search"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search model, variant, colour..."
-              type="search"
-              value={query}
-            />
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {filter !== "Open Stock" && (
+                <div>
+                  <label className="sr-only" htmlFor="executive-filter">
+                    Filter by executive
+                  </label>
+                  <select
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#10264d] focus:ring-2 focus:ring-[#10264d]/15 sm:min-w-48"
+                    id="executive-filter"
+                    onChange={(event) => setExecutiveFilter(event.target.value)}
+                    value={executiveFilter}
+                  >
+                    <option value="All">All executives</option>
+                    {executiveNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <input
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#10264d] focus:ring-2 focus:ring-[#10264d]/15 lg:max-w-xs"
+                id="stock-search"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search model, variant, colour..."
+                type="search"
+                value={query}
+              />
+            </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table
+              className={`w-full ${filter === "Open Stock" ? "min-w-[640px]" : "min-w-[960px]"} text-left text-sm`}
+            >
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   {filter === "Open Stock" ? (
@@ -245,6 +303,8 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
                       <th className="px-5 py-3.5 font-semibold">Model</th>
                       <th className="px-5 py-3.5 font-semibold">Variant</th>
                       <th className="px-5 py-3.5 font-semibold">Colour</th>
+                      <th className="px-5 py-3.5 font-semibold">Folder No</th>
+                      <th className="px-5 py-3.5 font-semibold">Executive Name</th>
                       <th className="px-5 py-3.5 font-semibold">Status</th>
                     </>
                   )}
@@ -299,6 +359,8 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
                         <td className="px-5 py-4 font-semibold text-[#10264d]">{vehicle.model || "—"}</td>
                         <td className="px-5 py-4">{vehicle.variant || "—"}</td>
                         <td className="px-5 py-4">{vehicle.colour || "—"}</td>
+                        <td className="px-5 py-4">{vehicle.folderNo || "—"}</td>
+                        <td className="px-5 py-4">{vehicle.executiveName || "—"}</td>
                         <td className="px-5 py-4">
                           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${categoryStyles[vehicle.category]}`}>
                             {vehicle.status || "Status not set"}
@@ -309,7 +371,7 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
                 )}
                 {filter !== "Open Stock" && visibleVehicles.length === 0 && (
                   <tr>
-                    <td className="px-5 py-12 text-center text-slate-500" colSpan={4}>
+                    <td className="px-5 py-12 text-center text-slate-500" colSpan={6}>
                       {vehicles.length === 0 ? "No vehicles are listed in the sheet yet." : "No vehicles match this filter."}
                     </td>
                   </tr>
@@ -320,7 +382,7 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
           <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
             {filter === "Open Stock"
               ? `Showing ${availableVariantColourGroupCount} variant-colour groups (${availableVehicleCount} available vehicles)`
-              : `Showing ${visibleVehicles.length} of ${vehicles.length} vehicles`}
+              : `Showing ${visibleVehicles.length} of ${executiveVehicles.length} vehicles`}
           </p>
         </section>
       </div>
