@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HeroCarousel from "./components/HeroCarousel";
+import GoogleReviewSection from "./components/GoogleReviewSection";
 import VideoSection from "./components/VideoSection";
 import VehicleSection from "./components/VehicleSection";
 import SpecialOffers from "./components/SpecialOffers";
@@ -16,6 +17,7 @@ export default function Home() {
   return (
     <>
       <HeroCarousel />
+      <GoogleReviewSection />
       <VehicleSection />
       <SpecialOffers />
       <WhyAswatha />

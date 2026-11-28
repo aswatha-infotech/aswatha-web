@@ -11,7 +11,7 @@ const slides = [
     range: "310cc",
     topSpeed: "160 km/h",
     image: "/img/HERO/H1.webp",
-    mobileImage: "/img/HERO/Mobile/M2.jpg",
+    mobileImage: "/img/HERO/Mobile/MB.webp",
   },
   // {
   //   name: "Apache RR310",
