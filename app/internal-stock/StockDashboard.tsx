@@ -2,8 +2,9 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { logout } from "./actions";
-import type { StockSummaryCategory, StockVehicle } from "./lib";
+import type { StockVehicle } from "./lib";
 import { STOCK_STATUSES, normalizeStockStatus } from "./statuses";
+import type { StockSummaryCategory } from "./statuses";
 
 const statusTabs = ["All", ...STOCK_STATUSES] as const;
 type Filter = (typeof statusTabs)[number];
