@@ -74,10 +74,10 @@ STOCK_SESSION_SECRET=use-a-random-secret-at-least-32-characters-long
 GOOGLE_SERVICE_ACCOUNT_EMAIL=service-account@project.iam.gserviceaccount.com
 GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 STOCK_GOOGLE_SHEET_ID=spreadsheet-id-from-the-sheet-url
-STOCK_GOOGLE_SHEET_RANGE=Stock!A:D
+STOCK_GOOGLE_SHEET_RANGE=Stock!A:G
 ```
 
-Keep all of these values private and never prefix them with `NEXT_PUBLIC_`. The sheet range should include the header row and all six stock columns. Updates to the sheet appear when employees reload the dashboard.
+Keep all of these values private and never prefix them with `NEXT_PUBLIC_`. The sheet range should include the header row and all stock columns, including `Location` for the open-stock location breakdown. Updates to the sheet appear when employees reload the dashboard.
 
 ## website plan
 ## Home

@@ -53,10 +53,16 @@ type AvailableVariantGroup = {
   model: string;
   variant: string;
   colour: string;
+  location: string;
   count: number;
 };
 type AvailableCategoryGroup = {
   category: VehicleCategory;
+  models: AvailableModelGroup[];
+  count: number;
+};
+type AvailableModelGroup = {
+  model: string;
   variants: AvailableVariantGroup[];
   count: number;
 };
@@ -118,7 +124,7 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
   const visibleVehicles = executiveVehicles.filter((vehicle) => {
     const matchesFilter =
       filter === "All" || normalizeStockStatus(vehicle.status) === normalizeStockStatus(filter);
-    const searchableText = `${vehicle.model} ${vehicle.variant} ${vehicle.colour} ${vehicle.folderNo} ${vehicle.executiveName} ${vehicle.status}`.toLowerCase();
+    const searchableText = `${vehicle.model} ${vehicle.variant} ${vehicle.colour} ${vehicle.location} ${vehicle.folderNo} ${vehicle.executiveName} ${vehicle.status}`.toLowerCase();
     return matchesFilter && searchableText.includes(query.toLowerCase().trim());
   });
   const availableVariantGroups = useMemo(() => {
@@ -136,16 +142,18 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
         const category = definition?.category || "Other";
         const variant = vehicle.variant.trim() || "—";
         const colour = vehicle.colour.trim() || "—";
+        const location = vehicle.location.trim() || "—";
         const key = JSON.stringify([
           category,
           model.toLowerCase(),
           variant.toLowerCase(),
           colour.toLowerCase(),
+          location.toLowerCase(),
         ]);
         let group = groups.get(key);
 
         if (!group) {
-          group = { key, category, model, variant, colour, count: 0 };
+          group = { key, category, model, variant, colour, location, count: 0 };
           groups.set(key, group);
         }
 
@@ -153,7 +161,7 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
       });
 
     return Array.from(groups.values()).filter((group) =>
-      `${group.category} ${group.model} ${group.variant} ${group.colour}`
+      `${group.category} ${group.model} ${group.variant} ${group.colour} ${group.location}`
         .toLowerCase()
         .includes(searchQuery),
     );
@@ -167,17 +175,46 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
     return categoryOrder
       .map((category) => {
         const variants = availableVariantGroups.filter((group) => group.category === category);
+        const modelMap = new Map<string, AvailableVariantGroup[]>();
+        variants.forEach((variant) => {
+          const modelVariants = modelMap.get(variant.model) ?? [];
+          modelVariants.push(variant);
+          modelMap.set(variant.model, modelVariants);
+        });
+        const modelDefinitionOrder = new Map(
+          vehicleModels.map((entry, index) => [entry.model, index]),
+        );
+        const models = Array.from(modelMap.entries())
+          .sort(([left], [right]) => {
+            const leftIndex = modelDefinitionOrder.get(left);
+            const rightIndex = modelDefinitionOrder.get(right);
+            if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex;
+            if (leftIndex !== undefined) return -1;
+            if (rightIndex !== undefined) return 1;
+            return left.localeCompare(right);
+          })
+          .map(([model, modelVariants]) => ({
+            model,
+            variants: modelVariants.sort((left, right) =>
+              `${left.variant} ${left.colour} ${left.location}`.localeCompare(
+                `${right.variant} ${right.colour} ${right.location}`,
+              ),
+            ),
+            count: modelVariants.reduce((total, variant) => total + variant.count, 0),
+          }));
         return {
           category,
-          variants,
-          count: variants.reduce((total, group) => total + group.count, 0),
+          models,
+          count: models.reduce((total, model) => total + model.count, 0),
         };
       })
-      .filter(({ variants }) => variants.length > 0 || !query.trim());
+      .filter(({ models }) => models.length > 0);
   }, [availableVariantGroups, query]);
   const availableVehicleCount = availableCategoryGroups.reduce((total, group) => total + group.count, 0);
   const availableVariantColourGroupCount = availableCategoryGroups.reduce(
-    (total, group) => total + group.variants.length,
+    (total, group) =>
+      total +
+      group.models.reduce((modelTotal, model) => modelTotal + model.variants.length, 0),
     0,
   );
 
@@ -287,7 +324,7 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
 
           <div className="overflow-x-auto">
             <table
-              className={`w-full ${filter === "Open Stock" ? "min-w-[640px]" : "min-w-[960px]"} text-left text-sm`}
+              className={`w-full ${filter === "Open Stock" ? "min-w-[760px]" : "min-w-[960px]"} text-left text-sm`}
             >
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
@@ -296,6 +333,7 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
                       <th className="px-5 py-3.5 font-semibold">Model</th>
                       <th className="px-5 py-3.5 font-semibold">Variant</th>
                       <th className="px-5 py-3.5 font-semibold">Colour</th>
+                      <th className="px-5 py-3.5 font-semibold">Location</th>
                       <th className="px-5 py-3.5 font-semibold">Available count</th>
                     </>
                   ) : (
@@ -313,37 +351,54 @@ export default function StockDashboard({ vehicles }: { vehicles: StockVehicle[] 
               <tbody className="divide-y divide-slate-100">
                 {filter === "Open Stock" ? (
                   availableCategoryGroups.length > 0 ? (
-                    availableCategoryGroups.map((group) => (
-                      <Fragment key={group.category}>
-                        <tr className="bg-slate-50">
-                          <th className="px-5 py-3 font-semibold text-[#10264d]" colSpan={4} scope="rowgroup">
-                            {group.category}
-                            <span className="ml-2 font-normal text-slate-500">
-                              {group.count} available
-                            </span>
+                    <>
+                      {availableCategoryGroups.map((group) => (
+                        <Fragment key={group.category}>
+                          <tr className="bg-slate-50">
+                            <th className="px-5 py-3 font-semibold text-[#10264d]" colSpan={5} scope="rowgroup">
+                              {group.category}
+                              <span className="ml-2 font-normal text-slate-500">
+                                {group.count} available
+                              </span>
                           </th>
                         </tr>
-                        {group.variants.length > 0 ? (
-                          group.variants.map((variant) => (
-                            <tr className="text-slate-700 transition hover:bg-slate-50" key={variant.key}>
-                              <td className="px-5 py-4 font-semibold text-[#10264d]">{variant.model}</td>
-                              <td className="px-5 py-4">{variant.variant}</td>
-                              <td className="px-5 py-4">{variant.colour}</td>
-                              <td className="px-5 py-4 font-semibold tabular-nums">{variant.count}</td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td className="px-5 py-4 text-slate-500" colSpan={4}>
-                              No available vehicles
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    ))
+                          {group.models.map((model) => (
+                            <Fragment key={`${group.category}-${model.model}`}>
+                              <tr className="border-t border-slate-200 bg-white">
+                                <th className="px-5 py-3 font-bold text-[#10264d]" colSpan={4} scope="rowgroup">
+                                  {model.model}
+                                </th>
+                                <td className="px-5 py-3 text-right font-bold tabular-nums text-[#10264d]">
+                                  {model.count}
+                                </td>
+                              </tr>
+                              {model.variants.map((variant) => (
+                                <tr className="text-slate-700 transition hover:bg-slate-50" key={variant.key}>
+                                  <td className="px-5 py-3 pl-10 text-slate-400">-</td>
+                                  <td className="px-5 py-3">{variant.variant}</td>
+                                  <td className="px-5 py-3">{variant.colour}</td>
+                                  <td className="px-5 py-3">{variant.location}</td>
+                                  <td className="px-5 py-3 text-right font-semibold tabular-nums">
+                                    {variant.count}
+                                  </td>
+                                </tr>
+                              ))}
+                            </Fragment>
+                          ))}
+                        </Fragment>
+                      ))}
+                      <tr className="border-t-2 border-slate-300 bg-slate-100">
+                        <th className="px-5 py-4 text-[#10264d]" colSpan={4} scope="row">
+                          Grand Total
+                        </th>
+                        <td className="px-5 py-4 text-right font-bold tabular-nums text-[#10264d]">
+                          {availableVehicleCount}
+                        </td>
+                      </tr>
+                    </>
                   ) : (
                     <tr>
-                      <td className="px-5 py-12 text-center text-slate-500" colSpan={4}>
+                      <td className="px-5 py-12 text-center text-slate-500" colSpan={5}>
                         {vehicles.length === 0
                           ? "No vehicles are listed in the sheet yet."
                           : "No available vehicles match this search."}

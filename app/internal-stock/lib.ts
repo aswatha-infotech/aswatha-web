@@ -11,6 +11,7 @@ export type StockVehicle = {
   model: string;
   variant: string;
   colour: string;
+  location: string;
   folderNo: string;
   executiveName: string;
   status: string;
@@ -190,6 +191,7 @@ export async function getStockVehicles(): Promise<StockVehicle[]> {
     model: headers.indexOf("model"),
     variant: headers.indexOf("variant"),
     colour: headers.indexOf("colour"),
+    location: headers.indexOf("location"),
     status: headers.indexOf("status"),
     folderNo: headers.indexOf("folderno"),
     executiveName: headers.indexOf("executivename"),
@@ -214,6 +216,7 @@ export async function getStockVehicles(): Promise<StockVehicle[]> {
         model: cellValue(row[indexes.model]),
         variant: cellValue(row[indexes.variant]),
         colour: cellValue(row[indexes.colour]),
+        location: cellValue(row[indexes.location]),
         folderNo: cellValue(row[indexes.folderNo]),
         executiveName: cellValue(row[indexes.executiveName]),
         status,
